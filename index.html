@@ -16,7 +16,6 @@
 </head>
 <body class="min-h-screen antialiased selection:bg-sky-500/30">
   <div class="max-w-7xl mx-auto px-4 sm:px-6 py-8">
-    <!-- 상단 헤더 -->
     <header class="glass rounded-2xl p-6 sm:p-8 mb-8 shadow-2xl">
       <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
         <div>
@@ -29,26 +28,23 @@
           </h1>
           <p id="marketSummary" class="mt-2 text-slate-300 text-sm sm:text-base"></p>
         </div>
-        <button id="scanBtn" onclick="runScan()" class="shrink-0 px-6 py-4 rounded-xl font-bold text-base sm:text-lg text-white bg-gradient-to-r from-sky-500 via-blue-600 to-indigo-600 hover:brightness-110 active:scale-[0.99] transition shadow-lg shadow-sky-900/40 cursor-pointer">
+        <button id="scanBtn" type="button" onclick="runScan()" class="shrink-0 px-6 py-4 rounded-xl font-bold text-base sm:text-lg text-white bg-gradient-to-r from-sky-500 via-blue-600 to-indigo-600 hover:brightness-110 active:scale-[0.99] transition shadow-lg shadow-sky-900/40 cursor-pointer">
           🔍 오늘 아침 8시 눌림목 3종목 스캔하기
         </button>
       </div>
     </header>
 
-    <!-- 1.5초 스캐닝 로딩 패널 -->
     <section id="loadingBox" class="hidden glass rounded-2xl p-12 text-center mb-8">
       <div class="relative w-16 h-16 mx-auto mb-5 flex items-center justify-center">
         <span class="radar-ring absolute inline-flex h-full w-full rounded-full bg-sky-400 opacity-30"></span>
         <span class="relative inline-flex rounded-full h-10 w-10 bg-sky-500/20 border-2 border-sky-400 items-center justify-center text-xl">📡</span>
       </div>
-      <p class="text-lg sm:text-xl font-bold text-sky-300">구글 실시간 뉴스 재료(50%) 및 차트 분석 자료(50%) 스캐닝 중...</p>
-      <p class="text-sm text-slate-400 mt-2">GitHub 클라우드에 저장된 최신 스윙 데이터를 검증하고 있습니다.</p>
+      <p class="text-lg sm:text-xl font-bold text-sky-300">실시간 뉴스 재료(50%) 및 차트 분석 자료(50%) 스캐닝 중...</p>
+      <p class="text-sm text-slate-400 mt-2">GitHub 클라우드에 저장된 최신 스윙 데이터를 불러오고 있습니다.</p>
     </section>
 
-    <!-- 3종목 카드 영역 -->
     <section id="cardsGrid" class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8"></section>
 
-    <!-- 직장인 1분 포지션 시뮬레이터 -->
     <section id="simSection" class="hidden glass rounded-2xl p-6 sm:p-7 mb-8">
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-5">
         <div>
@@ -56,7 +52,7 @@
           <p class="text-sm text-slate-400">종목당 투입할 금액을 입력하면 1차 목표 수익과 최대 손절 금액을 즉시 계산합니다.</p>
         </div>
         <div class="flex items-center gap-2">
-          <label class="text-sm text-slate-300 font-medium">투자금(원)</label>
+          <label for="investAmount" class="text-sm text-slate-300 font-medium">투자금(원)</label>
           <input id="investAmount" type="number" value="5000000" step="500000" min="100000" oninput="renderSimulator()" class="w-40 px-3 py-2 rounded-lg bg-slate-900 border border-slate-600 text-right font-bold text-sky-300 focus:outline-none focus:border-sky-400" />
         </div>
       </div>
@@ -64,56 +60,84 @@
     </section>
 
     <footer class="text-center text-xs text-slate-500 pb-6">
-      본 대시보드는 GitHub Actions + Gemini API Google Search Grounding으로 자동 갱신되는 스터디 도구이며, 모든 투자 판단과 책임은 투자자 본인에게 있습니다.
+      본 대시보드는 GitHub Actions + 무료 Gemini API로 자동 갱신되는 스터디 도구이며, 모든 투자 판단과 책임은 투자자 본인에게 있습니다.
     </footer>
   </div>
 
-  <!-- 6대 기준 상세 검증 모달 -->
   <div id="modalBackdrop" class="hidden fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center p-4" onclick="closeModal(event)">
     <div class="glass rounded-2xl max-w-2xl w-full p-6 sm:p-7 shadow-2xl border border-slate-700" onclick="event.stopPropagation()">
       <div class="flex items-center justify-between mb-5">
         <h3 id="modalTitle" class="text-xl font-extrabold text-white"></h3>
-        <button onclick="document.getElementById('modalBackdrop').classList.add('hidden')" class="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm">닫기 ✕</button>
+        <button type="button" onclick="document.getElementById('modalBackdrop').classList.add('hidden')" class="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm">닫기 ✕</button>
       </div>
       <div id="modalBody" class="space-y-3 max-h-[65vh] overflow-y-auto pr-1"></div>
     </div>
   </div>
 
   <script>
-    let swingData = null;
+    var swingData = null;
+    var SCHEME = 'https' + '://';
 
-    const fmtWon = (n) => Number(n).toLocaleString('ko-KR') + '원';
-    const fmtPct = (n) => (Number(n) > 0 ? '+' : '') + Number(n).toFixed(1) + '%';
+    function fmtWon(n) {
+      return (Number(n) || 0).toLocaleString('ko-KR') + '원';
+    }
+
+    function fmtPct(n) {
+      var v = Number(n) || 0;
+      return (v > 0 ? '+' : '') + v.toFixed(1) + '%';
+    }
 
     async function loadData() {
-      const res = await fetch(`./data.json?t=${Date.now()}`, { cache: 'no-store' });
-      if (!res.ok) throw new Error('data.json 로드 실패');
-      swingData = await res.json();
-      document.getElementById('updatedBadge').textContent = `업데이트: ${swingData.updatedAt} · ${swingData.marketDate}`;
-      document.getElementById('marketSummary').textContent = swingData.marketSummary || '';
+      var ts = Date.now();
+      var urls = [
+        './data.json?t=' + ts,
+        SCHEME + 'raw.githubusercontent.com/skyfuture333-arch/argon-swing/main/data.json?t=' + ts
+      ];
+      var lastErr = null;
+
+      for (var i = 0; i < urls.length; i++) {
+        try {
+          var res = await fetch(urls[i], { cache: 'no-store' });
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          swingData = await res.json();
+          if (!swingData || !Array.isArray(swingData.stocks)) {
+            throw new Error('data.json 형식 오류');
+          }
+          document.getElementById('updatedBadge').textContent =
+            '업데이트: ' + (swingData.updatedAt || '-') + ' · ' + (swingData.marketDate || '');
+          document.getElementById('marketSummary').textContent = swingData.marketSummary || '';
+          return;
+        } catch (e) {
+          lastErr = e;
+        }
+      }
+      throw lastErr || new Error('data.json 로드 실패');
     }
 
     function buildSparkline(points, ma20) {
-      if (!points || points.length < 2) return '';
-      const all = [...points, ma20];
-      const min = Math.min(...all), max = Math.max(...all);
-      const span = max - min || 1;
-      const w = 260, h = 58, pad = 6;
-      const toY = (v) => h - pad - ((v - min) / span) * (h - pad * 2);
-      const coords = points.map((p, i) => `${(pad + (i / (points.length - 1)) * (w - pad * 2)).toFixed(1)},${toY(p).toFixed(1)}`).join(' ');
-      const maY = toY(ma20).toFixed(1);
-      return `
-        <svg viewBox="0 0 ${w} ${h}" class="w-full h-14 overflow-visible">
-          <line x1="${pad}" y1="${maY}" x2="${w - pad}" y2="${maY}" stroke="#f59e0b" stroke-width="1.2" stroke-dasharray="4 3" />
-          <polyline fill="none" stroke="#38bdf8" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" points="${coords}" />
-        </svg>`;
+      if (!Array.isArray(points) || points.length < 2) return '';
+      var all = points.concat([Number(ma20) || points[points.length - 1]]);
+      var min = Math.min.apply(null, all);
+      var max = Math.max.apply(null, all);
+      var span = max - min || 1;
+      var w = 260, h = 58, pad = 6;
+      function toY(v) { return h - pad - ((v - min) / span) * (h - pad * 2); }
+      var coords = points.map(function(p, idx) {
+        var x = pad + (idx / (points.length - 1)) * (w - pad * 2);
+        return x.toFixed(1) + ',' + toY(p).toFixed(1);
+      }).join(' ');
+      var maY = toY(Number(ma20) || points[points.length - 1]).toFixed(1);
+      return '<svg viewBox="0 0 ' + w + ' ' + h + '" class="w-full h-14 overflow-visible">' +
+        '<line x1="' + pad + '" y1="' + maY + '" x2="' + (w - pad) + '" y2="' + maY + '" stroke="#f59e0b" stroke-width="1.2" stroke-dasharray="4 3" />' +
+        '<polyline fill="none" stroke="#38bdf8" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" points="' + coords + '" />' +
+        '</svg>';
     }
 
     async function runScan() {
-      const btn = document.getElementById('scanBtn');
-      const loading = document.getElementById('loadingBox');
-      const grid = document.getElementById('cardsGrid');
-      const sim = document.getElementById('simSection');
+      var btn = document.getElementById('scanBtn');
+      var loading = document.getElementById('loadingBox');
+      var grid = document.getElementById('cardsGrid');
+      var sim = document.getElementById('simSection');
 
       btn.disabled = true;
       btn.classList.add('opacity-60');
@@ -122,106 +146,153 @@
       loading.classList.remove('hidden');
 
       try {
-        await Promise.all([loadData(), new Promise((r) => setTimeout(r, 1500))]);
+        await Promise.all([loadData(), new Promise(function(r) { setTimeout(r, 800); })]);
+        loading.classList.add('hidden');
+        renderCards();
+        sim.classList.remove('hidden');
+        renderSimulator();
       } catch (err) {
         loading.classList.add('hidden');
-        grid.innerHTML = `<div class="col-span-3 glass rounded-xl p-6 text-rose-300">데이터 로드 오류: ${err.message}</div>`;
+        grid.innerHTML =
+          '<div class="col-span-1 lg:col-span-3 glass rounded-xl p-6 text-rose-300">데이터 로드 오류: ' +
+          (err && err.message ? err.message : String(err)) +
+          '</div>';
+      } finally {
         btn.disabled = false;
         btn.classList.remove('opacity-60');
-        return;
       }
-
-      loading.classList.add('hidden');
-      renderCards();
-      sim.classList.remove('hidden');
-      renderSimulator();
-      btn.disabled = false;
-      btn.classList.remove('opacity-60');
     }
 
     function renderCards() {
-      const grid = document.getElementById('cardsGrid');
-      grid.innerHTML = swingData.stocks.map((s, idx) => {
-        const total = Number(s.materialScore) + Number(s.chartScore);
-        const chgColor = s.changePct >= 0 ? 'text-rose-400' : 'text-sky-400';
-        return `
-        <article class="glass rounded-2xl p-6 flex flex-col justify-between card-enter shadow-xl" style="animation-delay:${idx * 140}ms">
-          <div>
-            <div class="flex items-start justify-between gap-2 mb-3">
-              <div>
-                <span class="text-xs font-bold px-2.5 py-1 rounded-md bg-sky-500/15 text-sky-300 border border-sky-400/25">TOP ${s.rank} · ${s.style || s.sector}</span>
-                <h2 class="text-2xl font-extrabold text-white mt-2">${s.name} <span class="text-sm font-medium text-slate-400">${s.code}</span></h2>
-              </div>
-              <div class="text-right">
-                <div class="text-xs text-slate-400">총점</div>
-                <div class="text-2xl font-black text-amber-300">${total}<span class="text-xs text-slate-400 font-normal">/100</span></div>
-              </div>
-            </div>
+      var grid = document.getElementById('cardsGrid');
+      grid.innerHTML = swingData.stocks.map(function(s, idx) {
+        var mScore = Number(s.materialScore) || 0;
+        var cScore = Number(s.chartScore) || 0;
+        var total = mScore + cScore;
+        var chgColor = (Number(s.changePct) || 0) >= 0 ? 'text-rose-400' : 'text-sky-400';
+        var t = s.targets || {};
 
-            <div class="flex items-baseline justify-between bg-slate-900/70 rounded-xl px-4 py-3 mb-4 border border-slate-800">
-              <div>
-                <div class="text-xs text-slate-400">직전 종가</div>
-                <div class="text-2xl font-extrabold text-white">${fmtWon(s.price)}</div>
-              </div>
-              <div class="text-right">
-                <div class="text-sm font-bold ${chgColor}">${fmtPct(s.changePct)}</div>
-                <div class="text-xs text-amber-300/90">20일선 ${fmtWon(s.ma20)}</div>
-              </div>
-            </div>
+        return '<article class="glass rounded-2xl p-6 flex flex-col justify-between card-enter shadow-xl" style="animation-delay:' + (idx * 140) + 'ms">' +
+          '<div>' +
+            '<div class="flex items-start justify-between gap-2 mb-3">' +
+              '<div>' +
+                '<span class="text-xs font-bold px-2.5 py-1 rounded-md bg-sky-500/15 text-sky-300 border border-sky-400/25">TOP ' + (s.rank || idx + 1) + ' · ' + (s.style || s.sector || '') + '</span>' +
+                '<h2 class="text-2xl font-extrabold text-white mt-2">' + (s.name || '') + ' <span class="text-sm font-medium text-slate-400">' + (s.code || '') + '</span></h2>' +
+              '</div>' +
+              '<div class="text-right">' +
+                '<div class="text-xs text-slate-400">총점</div>' +
+                '<div class="text-2xl font-black text-amber-300">' + total + '<span class="text-xs text-slate-400 font-normal">/100</span></div>' +
+              '</div>' +
+            '</div>' +
 
-            <div class="mb-4 px-1">
-              <div class="flex justify-between text-[11px] text-slate-400 mb-1">
-                <span>최근 10일 추세</span><span class="text-amber-300">--- 20일선</span>
-              </div>
-              ${buildSparkline(s.sparkline, s.ma20)}
-            </div>
+            '<div class="flex items-baseline justify-between bg-slate-900/70 rounded-xl px-4 py-3 mb-4 border border-slate-800">' +
+              '<div>' +
+                '<div class="text-xs text-slate-400">직전 종가</div>' +
+                '<div class="text-2xl font-extrabold text-white">' + fmtWon(s.price) + '</div>' +
+              '</div>' +
+              '<div class="text-right">' +
+                '<div class="text-sm font-bold ' + chgColor + '">' + fmtPct(s.changePct) + '</div>' +
+                '<div class="text-xs text-amber-300/90">20일선 ' + fmtWon(s.ma20) + '</div>' +
+              '</div>' +
+            '</div>' +
 
-            <!-- 재료 50 : 차트 50 프로그레스 바 -->
-            <div class="space-y-2.5 mb-4">
-              <div>
-                <div class="flex justify-between text-xs font-semibold mb-1">
-                  <span class="text-indigo-300">📰 재료 모멘텀 (50점)</span>
-                  <span class="text-white">${s.materialScore} / 50</span>
-                </div>
-                <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden">
-                  <div class="bar-fill h-full bg-gradient-to-r from-indigo-500 to-sky-400 rounded-full" style="width:${(s.materialScore / 50) * 100}%"></div>
-                </div>
-              </div>
-              <div>
-                <div class="flex justify-between text-xs font-semibold mb-1">
-                  <span class="text-emerald-300">📈 차트·수급 지지 (50점)</span>
-                  <span class="text-white">${s.chartScore} / 50</span>
-                </div>
-                <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden">
-                  <div class="bar-fill h-full bg-gradient-to-r from-emerald-500 to-teal-300 rounded-full" style="width:${(s.chartScore / 50) * 100}%"></div>
-                </div>
-              </div>
-            </div>
+            '<div class="mb-4 px-1">' +
+              '<div class="flex justify-between text-[11px] text-slate-400 mb-1">' +
+                '<span>최근 10일 추세</span><span class="text-amber-300">--- 20일선</span>' +
+              '</div>' +
+              buildSparkline(s.sparkline, s.ma20) +
+            '</div>' +
 
-            <p class="text-sm text-slate-200 leading-relaxed bg-slate-800/50 rounded-xl p-3.5 mb-4 border border-slate-700/60">${s.summary}</p>
+            '<div class="space-y-2.5 mb-4">' +
+              '<div>' +
+                '<div class="flex justify-between text-xs font-semibold mb-1">' +
+                  '<span class="text-indigo-300">📰 재료 모멘텀 (50점)</span>' +
+                  '<span class="text-white">' + mScore + ' / 50</span>' +
+                '</div>' +
+                '<div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden">' +
+                  '<div class="bar-fill h-full bg-gradient-to-r from-indigo-500 to-sky-400 rounded-full" style="width:' + Math.min(100, (mScore / 50) * 100) + '%"></div>' +
+                '</div>' +
+              '</div>' +
+              '<div>' +
+                '<div class="flex justify-between text-xs font-semibold mb-1">' +
+                  '<span class="text-emerald-300">📈 차트·수급 지지 (50점)</span>' +
+                  '<span class="text-white">' + cScore + ' / 50</span>' +
+                '</div>' +
+                '<div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden">' +
+                  '<div class="bar-fill h-full bg-gradient-to-r from-emerald-500 to-teal-300 rounded-full" style="width:' + Math.min(100, (cScore / 50) * 100) + '%"></div>' +
+                '</div>' +
+              '</div>' +
+            '</div>' +
 
-            <!-- 신호등 3대 타점 -->
-            <div class="space-y-2 mb-5 text-sm">
-              <div class="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30">
-                <span class="font-bold text-emerald-300">🟢 매수 지지선</span>
-                <span class="font-bold text-white">${s.targets.buyRange} <span class="text-xs text-emerald-300">(${fmtPct(s.targets.buyPct)})</span></span>
-              </div>
-              <div class="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-sky-500/10 border border-sky-500/30">
-                <span class="font-bold text-sky-300">🔵 1차 목표 저항</span>
-                <span class="font-bold text-white">${s.targets.targetRange} <span class="text-xs text-sky-300">(${fmtPct(s.targets.targetPct)})</span></span>
-              </div>
-              <div class="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-rose-500/10 border border-rose-500/30">
-                <span class="font-bold text-rose-300">🔴 손절 생명선</span>
-                <span class="font-bold text-white">${s.targets.stopRange} <span class="text-xs text-rose-300">(${fmtPct(s.targets.stopPct)})</span></span>
-              </div>
-            </div>
-          </div>
+            '<p class="text-sm text-slate-200 leading-relaxed bg-slate-800/50 rounded-xl p-3.5 mb-4 border border-slate-700/60">' + (s.summary || '') + '</p>' +
 
-          <button onclick="openModal(${idx})" class="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600/80 text-sm font-bold text-slate-100 transition cursor-pointer">
-            📋 6대 황금 기준 상세 검증
-          </button>
-        </article>`;
+            '<div class="space-y-2 mb-5 text-sm">' +
+              '<div class="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30">' +
+                '<span class="font-bold text-emerald-300">🟢 매수 지지선</span>' +
+                '<span class="font-bold text-white">' + (t.buyRange || '-') + ' <span class="text-xs text-emerald-300">(' + fmtPct(t.buyPct) + ')</span></span>' +
+              '</div>' +
+              '<div class="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-sky-500/10 border border-sky-500/30">' +
+                '<span class="font-bold text-sky-300">🔵 1차 목표 저항</span>' +
+                '<span class="font-bold text-white">' + (t.targetRange || '-') + ' <span class="text-xs text-sky-300">(' + fmtPct(t.targetPct) + ')</span></span>' +
+              '</div>' +
+              '<div class="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-rose-500/10 border border-rose-500/30">' +
+                '<span class="font-bold text-rose-300">🔴 손절 생명선</span>' +
+                '<span class="font-bold text-white">' + (t.stopRange || '-') + ' <span class="text-xs text-rose-300">(' + fmtPct(t.stopPct) + ')</span></span>' +
+              '</div>' +
+            '</div>' +
+          '</div>' +
+
+          '<button type="button" onclick="openModal(' + idx + ')" class="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600/80 text-sm font-bold text-slate-100 transition cursor-pointer">' +
+            '📋 6대 황금 기준 상세 검증' +
+          '</button>' +
+        '</article>';
       }).join('');
     }
 
     function renderSimulator() {
+      var amount = Number(document.getElementById('investAmount').value) || 0;
+      var box = document.getElementById('simRows');
+      box.innerHTML = swingData.stocks.map(function(s) {
+        var t = s.targets || {};
+        var entry = Number(t.buyPrice || s.price) || 0;
+        var shares = entry > 0 ? Math.floor(amount / entry) : 0;
+        var profit = Math.round(shares * ((Number(t.targetPrice) || entry) - entry));
+        var loss = Math.round(shares * (entry - (Number(t.stopPrice) || entry)));
+        var rr = loss > 0 ? (profit / loss).toFixed(2) : '-';
+        return '<div class="bg-slate-900/80 rounded-xl p-4 border border-slate-800">' +
+          '<div class="font-bold text-white mb-2">' + s.name + ' <span class="text-xs text-slate-400">약 ' + shares.toLocaleString() + '주</span></div>' +
+          '<div class="text-xs space-y-1">' +
+            '<div class="flex justify-between"><span class="text-slate-400">예상 1차 수익</span><span class="font-bold text-sky-300">+' + fmtWon(profit) + '</span></div>' +
+            '<div class="flex justify-between"><span class="text-slate-400">최대 손절 리스크</span><span class="font-bold text-rose-300">-' + fmtWon(loss) + '</span></div>' +
+            '<div class="flex justify-between pt-1 border-t border-slate-800"><span class="text-slate-400">손익비 (R:R)</span><span class="font-bold text-amber-300">1 : ' + rr + '</span></div>' +
+          '</div>' +
+        '</div>';
+      }).join('');
+    }
+
+    function openModal(idx) {
+      var s = swingData.stocks[idx];
+      document.getElementById('modalTitle').textContent = '📋 ' + s.name + ' (' + s.code + ') — 6대 기준 검증';
+      document.getElementById('modalBody').innerHTML = (s.criteria || []).map(function(c) {
+        return '<div class="p-3.5 rounded-xl bg-slate-900/80 border border-slate-800">' +
+          '<div class="text-sm font-bold text-sky-300 mb-1">기준 ' + c.id + ' · ' + c.title + '</div>' +
+          '<p class="text-sm text-slate-200 leading-relaxed">' + c.detail + '</p>' +
+        '</div>';
+      }).join('');
+      document.getElementById('modalBackdrop').classList.remove('hidden');
+    }
+
+    function closeModal(e) {
+      if (e.target.id === 'modalBackdrop') {
+        document.getElementById('modalBackdrop').classList.add('hidden');
+      }
+    }
+
+    if (document.readyState === 'loading') {
+      window.addEventListener('DOMContentLoaded', runScan);
+    } else {
+      runScan();
+    }
+  </script>
+</body>
+</html>
