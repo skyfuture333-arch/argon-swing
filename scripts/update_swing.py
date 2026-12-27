@@ -18,6 +18,7 @@ NOW_KST = datetime.now(KST)
 TODAY_STR = NOW_KST.strftime("%Y-%m-%d")
 UPDATED_STR = NOW_KST.strftime("%Y-%m-%d %H:%M KST")
 
+SCHEME = "https" + "://"
 DASHBOARD_URL = os.getenv("DASHBOARD_URL", "").strip()
 
 # 무료 티어 지원 모델 자동 순회 목록 (한 모델이 429/오류 나면 다음 모델 자동 호출)
@@ -30,7 +31,7 @@ FREE_MODELS = [
     "gemma-4-31b-it",
 ]
 
-# 국내 시장 대표 스윙 주도주 후보군 (반도체·AI부품·로봇·방산·조선·전력·원전·바이오·자동차·플랫폼·2차전지)
+# 국내 시장 대표 스윙 주도주 후보군
 UNIVERSE = [
     ("005930", "삼성전자", "반도체", "KS"),
     ("000660", "SK하이닉스", "반도체/HBM", "KS"),
@@ -61,7 +62,7 @@ def http_get(url: str, timeout: int = 15) -> bytes:
 
 
 def fetch_ohlcv_naver(code: str) -> list[dict]:
-    url = f"https://fchart.stock.naver.com/sise.nhn?symbol={code}&timeframe=day&count=35&requestType=0"
+    url = f"{SCHEME}fchart.stock.naver.com/sise.nhn?symbol={code}&timeframe=day&count=35&requestType=0"
     raw = http_get(url).decode("euc-kr", errors="ignore")
     items = re.findall(r'data="([^"]+)"', raw)
     candles = []
@@ -86,7 +87,7 @@ def fetch_ohlcv_naver(code: str) -> list[dict]:
 
 
 def fetch_ohlcv_yahoo(code: str, market: str) -> list[dict]:
-    url = f"https://query1.finance.yahoo.com/v8/finance/chart/{code}.{market}?range=3mo&interval=1d"
+    url = f"{SCHEME}query1.finance.yahoo.com/v8/finance/chart/{code}.{market}?range=3mo&interval=1d"
     data = json.loads(http_get(url).decode("utf-8"))
     result = data["chart"]["result"][0]
     timestamps = result.get("timestamp", [])
@@ -154,7 +155,7 @@ def fetch_stock_metrics(code: str, name: str, sector: str, market: str) -> dict 
     if -14.0 <= pullback_pct <= -2.0:
         quant_score += 12.0
     elif pullback_pct > -1.0:
-        quant_score -= 6.0  # 고점 추격 감점
+        quant_score -= 6.0
     if vol_ratio <= 0.9:
         quant_score += 8.0
     if 1.0 <= rebound_from_low_pct <= 10.0:
@@ -184,7 +185,7 @@ def fetch_stock_metrics(code: str, name: str, sector: str, market: str) -> dict 
 
 def fetch_google_news(query: str, limit: int = 4) -> list[str]:
     q = urllib.parse.quote(query)
-    url = f"https://news.google.com/rss/search?q={q}&hl=ko&gl=KR&ceid=KR:ko"
+    url = f"{SCHEME}news.google.com/rss/search?q={q}&hl=ko&gl=KR&ceid=KR:ko"
     try:
         raw = http_get(url, timeout=12)
         root = ET.fromstring(raw)
@@ -214,7 +215,6 @@ def collect_candidates() -> tuple[list[dict], list[str], str]:
     if len(metrics_list) < 3:
         raise RuntimeError(f"주가 데이터 수집 종목이 부족합니다 ({len(metrics_list)}개).")
 
-    # 눌림목 정량 점수 상위 6종목 추출 후 최신 뉴스 수집
     metrics_list.sort(key=lambda x: x["quantScore"], reverse=True)
     top6 = metrics_list[:6]
 
@@ -322,7 +322,6 @@ def extract_and_sync_json(raw_text: str, candidate_map: dict, latest_date: str, 
         code = str(s.get("code", "")).strip()
         real = candidate_map.get(code)
         if not real:
-            # 종목명으로 보조 매칭
             for c in candidate_map.values():
                 if c["name"] == s.get("name"):
                     real = c
@@ -425,13 +424,13 @@ def format_notification(data: dict) -> str:
 
 
 def send_telegram(message: str) -> None:
-    token = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
-    chat_id = os.getenv("TELEGRAM_CHAT_ID", "").strip()
+    token = os.getenv("TELEGRAM_BOT_TOKEN", "").strip().strip('"').strip("'")
+    chat_id = os.getenv("TELEGRAM_CHAT_ID", "").strip().strip('"').strip("'")
     if not token or not chat_id:
         print("[INFO] Telegram Secrets 미설정으로 텔레그램 발송을 건너뜁니다.")
         return
 
-    url = f"[https://api.telegram.org/bot](https://api.telegram.org/bot){token}/sendMessage"
+    url = f"{SCHEME}api.telegram.org/bot{token}/sendMessage"
     payload = urllib.parse.urlencode(
         {"chat_id": chat_id, "text": message, "disable_web_page_preview": "false"}
     ).encode("utf-8")
